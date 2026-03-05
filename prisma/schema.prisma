@@ -1,0 +1,131 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  email        String   @unique
+  passwordHash String
+  level        Int      @default(1)
+  xp           Int      @default(0)
+  totalGames    Int      @default(0)
+  totalWins     Int      @default(0)
+  streak        Int      @default(0)
+  soloGames     Int      @default(0)
+  bestSoloScore Int      @default(0)
+  lastPlayedAt DateTime?
+  createdAt    DateTime @default(now())
+
+  players      GamePlayer[]
+  achievements Achievement[]
+  wordStats    UserWordStat[]
+
+  @@map("users")
+}
+
+model Word {
+  id         String @id @default(cuid())
+  word       String @unique
+  difficulty Int    // 1–6
+  phonetic   String
+  definition String
+  sentences  String // JSON: string[]
+
+  rounds GameRound[]
+
+  @@map("words")
+}
+
+model GameSession {
+  id         String    @id @default(cuid())
+  roomCode   String    @unique
+  mode       String    // "solo" | "multi"
+  status     String    @default("waiting") // "waiting" | "playing" | "finished"
+  difficulty Int       @default(1)
+  roundCount Int       @default(10)
+  hostId     String?
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  players GamePlayer[]
+  rounds  GameRound[]
+
+  @@map("game_sessions")
+}
+
+model GamePlayer {
+  id        String   @id @default(cuid())
+  sessionId String
+  userId    String
+  score     Int      @default(0)
+  rank      Int?
+  joinedAt  DateTime @default(now())
+
+  session GameSession  @relation(fields: [sessionId], references: [id])
+  user    User         @relation(fields: [userId], references: [id])
+  answers GameAnswer[]
+
+  @@unique([sessionId, userId])
+  @@map("game_players")
+}
+
+model GameRound {
+  id          String @id @default(cuid())
+  sessionId   String
+  wordId      String
+  roundNumber Int
+
+  session GameSession  @relation(fields: [sessionId], references: [id])
+  word    Word         @relation(fields: [wordId], references: [id])
+  answers GameAnswer[]
+
+  @@unique([sessionId, roundNumber])
+  @@map("game_rounds")
+}
+
+model GameAnswer {
+  id        String  @id @default(cuid())
+  roundId   String
+  playerId  String
+  answer    String
+  isCorrect Boolean
+  timeMsec  Int
+  points    Int     @default(0)
+
+  round  GameRound  @relation(fields: [roundId], references: [id])
+  player GamePlayer @relation(fields: [playerId], references: [id])
+
+  @@unique([roundId, playerId])
+  @@map("game_answers")
+}
+
+model UserWordStat {
+  id           String   @id @default(cuid())
+  userId       String
+  word         String
+  correctCount Int      @default(0)
+  wrongCount   Int      @default(0)
+  lastSeenAt   DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, word])
+  @@map("user_word_stats")
+}
+
+model Achievement {
+  id       String   @id @default(cuid())
+  userId   String
+  type     String
+  earnedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@map("achievements")
+}
